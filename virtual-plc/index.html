@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<!-- NCDTech (https://ncdtech.org), MIT License. Open this file in a browser. Nothing to install. -->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>가상 PLC | 앤씨디텍 demo-kit</title>
+<style>
+:root{--panel:#0E2238;--line:#29445F;--text:#DCE8F3;--sub:#A9BDD1;--lit:#3AD6C8}
+*{box-sizing:border-box}
+body{margin:0;background:var(--panel);color:var(--text);font:17px/1.7 'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif;word-break:keep-all}
+main{max-width:1180px;margin:0 auto;padding:40px 24px 64px}
+h1,h2{color:#fff;line-height:1.35;margin:0}
+h1{font-size:32px}h2{font-size:23px;margin-top:48px}
+p{margin:10px 0;max-width:44em}
+a{color:#7FD8D8}
+svg{display:block;width:100%}
+svg text{font-family:inherit}
+button{font:inherit;color:#fff;background:#15304C;border:1.5px solid #3A5B7C;border-radius:6px;padding:10px 8px;cursor:pointer;font-weight:500;font-size:15.5px;line-height:1.35}
+button:hover{border-color:var(--lit)}
+button:active{background:#1F4263}
+:focus-visible{outline:3px solid #F2B84B;outline-offset:2px}
+.desk{display:grid;grid-template-columns:350px 1fr;gap:36px;margin-top:28px;align-items:start}
+.state{min-height:5.2em;color:#fff;margin:14px 0 16px}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.go{background:#0B7A7A;border-color:#0B7A7A;font-weight:700}
+.stop{grid-column:span 2;background:#8E2323;border-color:#8E2323;font-weight:700}
+[aria-pressed=true]{background:#F2B84B;border-color:#F2B84B;color:#2B1C00;font-weight:700}
+.edit{display:grid;grid-template-columns:350px 1fr;gap:36px;margin-top:18px;align-items:start}
+textarea{width:100%;height:470px;background:#0A1A2C;color:#fff;border:1.5px solid #3A5B7C;border-radius:6px;padding:14px;font:15px/1.6 Consolas,'D2Coding',monospace;resize:vertical;tab-size:4}
+.acts{display:flex;gap:8px;margin-top:10px}
+.acts button{padding:10px 16px}
+#msg{min-height:1.7em;color:#fff}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:7px 14px 7px 0;border-bottom:1px solid var(--line);font-weight:400;font-size:16px}
+thead th{color:var(--sub);font-size:14.5px}
+td:last-child{color:#fff}
+.on td:first-child{color:var(--lit);font-weight:700}
+footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:var(--sub);font-size:15.5px}
+@media(max-width:980px){.desk,.edit{grid-template-columns:1fr}.keys{max-width:460px}.state{min-height:0}textarea{height:320px}}
+</style>
+</head>
+<body>
+<main>
+<h1>가상 PLC</h1>
+<p>컨베이어 한 대를 움직이는 프로그램을 0.1초마다 위에서 아래로 한 번씩 실행합니다. 단추를 누르고 어느 줄에 불이 들어오는지 보세요.</p>
+<div class="desk">
+<div>
+<svg viewBox="0 0 350 150" role="img" aria-label="컨베이어와 표시등 그림">
+<g id="boxes" fill="#C99A5B" stroke="#7A5727" stroke-width="2"></g>
+<rect x="8" y="92" width="262" height="16" rx="8" fill="#2B4763" stroke="#5A7490" stroke-width="2"/>
+<path id="belt" d="M16 100H262" stroke="#A9BDD1" stroke-width="3" stroke-dasharray="10 14"/>
+<path d="M40 108v30M238 108v30M318 108v30" stroke="#5A7490" stroke-width="6"/>
+<path d="M136 40v18" stroke="#5A7490" stroke-width="4"/><rect id="eye" x="126" y="26" width="20" height="16" rx="3"/>
+<g stroke="#5A7490"><rect id="red" x="300" y="24" width="36" height="28" rx="5"/><rect id="yellow" x="300" y="54" width="36" height="28"/><rect id="green" x="300" y="84" width="36" height="28" rx="5"/></g>
+<text id="count" x="8" y="22" fill="#fff" font-size="17" font-weight="700"></text>
+</svg>
+<p class="state" id="state" aria-live="polite"></p>
+<div class="keys" id="keys"></div>
+</div>
+<svg id="ladder" role="img" aria-label="지금 실행 중인 래더 프로그램"></svg>
+</div>
+
+<h2>프로그램을 고쳐 보세요</h2>
+<p>위 그림은 주요 다섯 줄이고, 아래가 전체 프로그램입니다. 한 줄을 지우거나 바꾸고 실행해 보세요. 이 화면 안에서만 바뀝니다. 그림의 줄은 처음 프로그램 그대로이고, 불은 고친 프로그램의 값으로 켜집니다.</p>
+<div class="edit">
+<div>
+<textarea id="src" spellcheck="false" aria-label="PLC 프로그램">LOAD P00005
+OR NOT P00002
+OR M00001
+AND NOT P00003
+OUT M00001
+LOAD P00000
+OR M00000
+AND NOT P00001
+AND P00002
+AND NOT P00005
+AND NOT M00001
+AND NOT P00006
+OUT M00000
+LOAD M00000
+TON T0000 30
+LOAD M00000
+AND T0000
+OUT P00020
+LOAD NOT M00000
+AND NOT M00001
+OUT P00021
+LOAD M00001
+AND NOT T0002
+TON T0001 5
+LOAD T0001
+TON T0002 5
+LOAD M00001
+AND NOT T0001
+OUT P00022
+LOAD M00000
+AND NOT T0000
+OR M00001
+OUT P00023
+LOAD P00004
+AND P00020
+CTU C0000 10
+LOAD C0000
+OUT P00024
+LOAD P00003
+RST C0000</textarea>
+<div class="acts"><button id="apply" class="go">이 프로그램으로 실행</button><button id="undo">처음 프로그램으로</button></div>
+<p id="msg" aria-live="polite"></p>
+</div>
+<table><thead><tr><th>주소</th><th>이름</th><th>지금</th></tr></thead><tbody id="devices"></tbody></table>
+</div>
+
+<footer>
+<p>가상 PLC (시뮬레이터)입니다. 실제 설비에 그대로 옮겨 쓰지 마세요. 실제 설비의 비상정지는 프로그램에만 맡기지 않고 안전 회로로 따로 끊습니다.</p>
+<p>출처: 앤씨디텍 (NCDTech) <a href="https://ncdtech.org">https://ncdtech.org</a></p>
+</footer>
+</main>
+<script>
+'use strict'
+const $ = (id) => document.getElementById(id)
+const FIRST = $('src').defaultValue
+
+function parse(text) {
+  const steps = []
+  text.split('\n').forEach((line, i) => {
+    const t = line.trim().replace(/\s+/g, ' ')
+    if (!t) return
+    const m = t.match(/^(LOAD|AND|OR|OUT|SET|RST|TON|CTU)( NOT)? ([PMTC]\d+)(?: (\d+))?$/)
+    if (!m) throw new Error(`${i + 1}번째 줄을 읽지 못했습니다: ${t}`)
+    if ((m[1] === 'TON' || m[1] === 'CTU') && !m[4]) throw new Error(`${i + 1}번째 줄에 설정값이 없습니다: ${t}`)
+    steps.push({ op: m[1], not: !!m[2], d: m[3], n: +m[4] || 0 })
+  })
+  return steps
+}
+
+class Plc {
+  constructor(text) { this.steps = parse(text); this.bit = { P00002: true }; this.value = {}; this.before = {} }
+  scan() {
+    const { bit, value, before } = this
+    let acc = false
+    for (const { op, not, d, n } of this.steps) {
+      const v = !!bit[d] !== not
+      if (op === 'LOAD') acc = v
+      else if (op === 'AND') acc = acc && v
+      else if (op === 'OR') acc = acc || v
+      else if (op === 'OUT') bit[d] = acc !== not
+      else if (op === 'SET') { if (acc) bit[d] = true }
+      else if (op === 'RST') { if (acc) { bit[d] = false; value[d] = 0 } }
+      else if (op === 'TON') { value[d] = acc ? Math.min((value[d] || 0) + 1, n) : 0; bit[d] = value[d] >= n }
+      else if (op === 'CTU') { if (acc && !before[d]) value[d] = (value[d] || 0) + 1; before[d] = acc; bit[d] = (value[d] || 0) >= n }
+    }
+  }
+}
+
+// [address, label, class, momentary]
+const KEYS = [['P00000', '시작', 'go', 1], ['P00001', '정지', '', 1], ['P00003', '리셋', '', 1], ['P00002', '비상정지', 'stop'],
+  ['P00004', '제품 보내기', '', 1], ['P00006', '안전 문 열기', ''], ['P00005', '과부하 걸기', '']]
+const DEVICES = [['P00000', '시작 단추'], ['P00001', '정지 단추'], ['P00002', '비상정지 (평소에 켜져 있고, 누르면 꺼집니다)'], ['P00003', '리셋 단추'],
+  ['P00004', '제품 감지 센서'], ['P00005', '과부하'], ['P00006', '안전 문 열림'], ['M00000', '운전 기억'], ['M00001', '이상 기억'],
+  ['T0000', '움직이기 전 3초 재기'], ['T0001', '빨간 불 깜빡임 1'], ['T0002', '빨간 불 깜빡임 2'], ['C0000', '제품 10개 세기'],
+  ['P00020', '컨베이어 운전, 초록 불'], ['P00021', '정지 표시'], ['P00022', '이상 표시, 빨간 불'], ['P00023', '부저와 알림'], ['P00024', '10개 완료, 노란 불']]
+// '!' = this contact conducts while the device is off
+const RUNGS = [
+  { t: '이상이 생기면 기억합니다', or: [['P00005', '과부하'], ['!P00002', '비상정지'], ['M00001', '이상 기억']], and: [['!P00003', '리셋']], out: ['M00001', '이상 기억'] },
+  { t: '조건이 모두 맞아야 운전을 기억합니다', or: [['P00000', '시작'], ['M00000', '운전 기억']], and: [['!P00001', '정지'], ['P00002', '비상정지'], ['!P00005', '과부하'], ['!M00001', '이상 기억'], ['!P00006', '안전 문']], out: ['M00000', '운전 기억'] },
+  { t: '움직이기 3초 전에 부저로 알립니다', or: [['M00000', '운전 기억']], and: [], out: ['T0000', '3초 재기'] },
+  { t: '3초가 지나면 움직입니다', or: [['M00000', '운전 기억']], and: [['T0000', '3초 지남']], out: ['P00020', '운전'] },
+  { t: '움직일 때 지나간 제품을 셉니다', or: [['P00004', '제품 감지']], and: [['P00020', '운전']], out: ['C0000', '10개 세기'] }]
+
+let plc = new Plc(FIRST)
+let items = []
+let belt = 0
+const pulse = {}
+const isOn = (a) => (a[0] === '!' ? !plc.bit[a.slice(1)] : !!plc.bit[a])
+
+for (const [a, label, cls, momentary] of KEYS) {
+  const b = document.createElement('button')
+  b.textContent = label
+  b.className = cls
+  b.dataset.a = a
+  b.onclick = () => {
+    if (a === 'P00004') { if (!items.length || items[items.length - 1] >= 34) items.push(-26) }
+    else if (momentary) pulse[a] = 3
+    else plc.bit[a] = !plc.bit[a]
+    tick()
+  }
+  $('keys').append(b)
+}
+const rows = DEVICES.map(([a, name]) => {
+  const tr = $('devices').insertRow()
+  tr.insertCell().textContent = a
+  tr.insertCell().textContent = name
+  return [a, tr, tr.insertCell()]
+})
+
+const ON = '#3AD6C8', OFF = '#5A7490', LIT = '#17555C'
+const narrow = matchMedia('(max-width:720px)')
+const wire = (x1, y1, x2, y2, on) => `<path d="M${x1} ${y1}L${x2} ${y2}" stroke="${on ? ON : OFF}" stroke-width="${on ? 4 : 2.5}"/>`
+function contact(x, y, a, name, size) {
+  const on = isOn(a)
+  const slash = a[0] === '!' ? `M${x - 14} ${y + 14}L${x + 14} ${y - 14}` : ''
+  return `<rect x="${x - 9}" y="${y - 13}" width="18" height="26" fill="${on ? LIT : 'none'}"/><path d="M${x - 10} ${y - 14}v28M${x + 10} ${y - 14}v28${slash}" stroke="${on ? ON : OFF}" stroke-width="3.5" fill="none"/><text x="${x}" y="${y - 21}" text-anchor="middle" font-size="${size}" font-weight="500" fill="${on ? '#fff' : '#A9BDD1'}">${name}</text>`
+}
+function drawLadder() {
+  const G = narrow.matches ? { w: 440, c: 46, j: 86, a: 116, s: 55, o: 397, f: 13 } : { w: 800, c: 82, j: 150, a: 215, s: 101, o: 710, f: 15 }
+  let y = 0, h = ''
+  for (const r of RUNGS) {
+    const y0 = y + 66
+    h += `<text x="26" y="${y + 20}" font-size="14.5" fill="#A9BDD1">${r.t}</text>`
+    r.or.forEach(([a, name], i) => {
+      const yy = y0 + i * 54
+      h += wire(8, yy, G.c - 10, yy, true) + wire(G.c + 10, yy, G.j, yy, isOn(a)) + contact(G.c, yy, a, name, G.f)
+      if (i) h += wire(G.j, yy - 54, G.j, yy, r.or.slice(i).some((o) => isOn(o[0])))
+    })
+    let live = r.or.some((o) => isOn(o[0])), x = G.j
+    r.and.forEach(([a, name], i) => {
+      const cx = G.a + i * G.s
+      h += wire(x, y0, cx - 10, y0, live) + contact(cx, y0, a, name, G.f)
+      live = live && isOn(a)
+      x = cx + 10
+    })
+    const [out, name] = r.out
+    h += wire(x, y0, G.o - 18, y0, live) + wire(G.o + 18, y0, G.w - 8, y0, live)
+    h += `<circle cx="${G.o}" cy="${y0}" r="17" fill="${live ? LIT : 'none'}" stroke="${live ? ON : OFF}" stroke-width="3.5"/><text x="${G.o}" y="${y0 - 25}" text-anchor="middle" font-size="${G.f}" font-weight="700" fill="${live ? '#fff' : '#A9BDD1'}">${name}</text>`
+    const inside = out === 'T0000' ? ((plc.value.T0000 || 0) / 10).toFixed(1) : out === 'C0000' ? plc.value.C0000 || 0 : ''
+    h += `<text x="${G.o}" y="${y0 + 5}" text-anchor="middle" font-size="13" fill="#fff">${inside}</text>`
+    y = y0 + (r.or.length - 1) * 54 + 34
+  }
+  h += `<path d="M8 34V${y - 14}" stroke="${ON}" stroke-width="5"/><path d="M${G.w - 8} 34V${y - 14}" stroke="${OFF}" stroke-width="5"/>`
+  $('ladder').setAttribute('viewBox', `0 0 ${G.w} ${y}`)
+  $('ladder').innerHTML = h
+}
+function drawScene() {
+  const m = plc.bit
+  $('belt').setAttribute('stroke-dashoffset', belt)
+  $('boxes').innerHTML = items.map((x) => `<rect x="${x + 8}" y="62" width="28" height="29" rx="2"/>`).join('')
+  $('eye').setAttribute('fill', m.P00004 ? ON : OFF)
+  $('red').setAttribute('fill', m.P00022 ? '#F0524F' : '#1C3853')
+  $('yellow').setAttribute('fill', m.P00024 || (m.P00023 && !m.M00001) ? '#F2B84B' : '#1C3853')
+  $('green').setAttribute('fill', m.P00020 ? '#2FCB8C' : '#1C3853')
+  $('count').textContent = `지나간 제품 ${plc.value.C0000 || 0}개`
+  for (const b of $('keys').children) {
+    const k = KEYS.find((x) => x[0] === b.dataset.a)
+    if (!k[3]) b.setAttribute('aria-pressed', k[0] === 'P00002' ? !m.P00002 : !!m[k[0]])
+  }
+  for (const [a, tr, cell] of rows) {
+    tr.className = m[a] ? 'on' : ''
+    const v = a[0] === 'T' ? `, ${((plc.value[a] || 0) / 10).toFixed(1)}초` : a[0] === 'C' ? `, ${plc.value[a] || 0}개` : ''
+    const s = (m[a] ? '켜짐' : '꺼짐') + v
+    if (cell.textContent !== s) cell.textContent = s
+  }
+}
+function message() {
+  const m = plc.bit
+  if (m.M00001) {
+    if (!m.P00002) return '비상정지가 눌려 멈췄습니다. 비상정지를 한 번 더 눌러 풀고 리셋을 누르세요.'
+    if (m.P00005) return '과부하로 멈췄습니다. 과부하를 한 번 더 눌러 풀고 리셋을 누르세요.'
+    return '원인은 사라졌지만 이상 기억이 남아 있습니다. 사람이 확인하고 리셋을 눌러야 다시 돌 수 있습니다.'
+  }
+  if (m.P00020) return m.C0000 ? '10개를 채웠습니다. 리셋을 누르면 다시 셉니다.' : '돌고 있습니다. 제품을 보내거나 안전 문을 열어 보세요.'
+  if (m.P00006) return '안전 문이 열려 있습니다. 문을 닫아야 시작할 수 있습니다.'
+  if (m.M00000) return '곧 움직입니다. 3초 동안 부저와 노란 불로 먼저 알립니다.'
+  return '멈춰 있습니다. 시작을 누르세요.'
+}
+function tick() {
+  for (const a of ['P00000', 'P00001', 'P00003']) { plc.bit[a] = pulse[a] > 0; if (pulse[a] > 0) pulse[a]-- }
+  plc.bit.P00004 = items.some((x) => x + 36 > 126 && x + 8 < 146)
+  plc.scan()
+  if (plc.bit.P00020) { belt -= 5; items = items.map((x) => x + 5).filter((x) => x < 246) }
+  drawScene()
+  drawLadder()
+  const s = message()
+  if ($('state').textContent !== s) $('state').textContent = s
+}
+
+$('apply').onclick = () => {
+  try { plc = new Plc($('src').value); items = []; $('msg').textContent = '이 프로그램으로 실행하고 있습니다.' } catch (e) { $('msg').textContent = e.message }
+}
+$('undo').onclick = () => { $('src').value = FIRST; plc = new Plc(FIRST); items = []; $('msg').textContent = '처음 프로그램으로 돌아왔습니다.' }
+tick()
+setInterval(tick, 100)
+</script>
+</body>
+</html>
